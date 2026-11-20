@@ -8,17 +8,18 @@ export const DEMO = new URLSearchParams(location.search).has("demo");
 // Mesmas colunas do SyncEngine.swift (se o banco ganhar coluna nova, mudar nos dois)
 export const PCOLS = "id,code,category,model_id,color_id,name,storage,ram,chip,serial,battery_health,condition,parts,cost,price,status,notes,publish,created_at,updated_at,created_by,sold_at,sold_price,sold_by,buyer,buyer_phone,payment,warranty_days,label_printed_at,deleted,description,photos,cover,promo_price,promo_until";
 export const RCOLS = "id,number,customer,phone,device,category,model_id,color_id,serial,problem,parts,budget,parts_cost,status,notes,passcode,created_at,updated_at,due_at,delivered_at,created_by,business,class_id,deleted";
+export const DCOLS = "id,business,person_name,nickname,phone,instagram,photo_path,description,amount,repair_id,paid,created_by,created_at,updated_at,paid_at";
 
 export const ACCOUNTS = [
-  { id: "rafael", title: "Rafael", role: "Dono", owner: true, pages: ["inicio", "estoque", "cadastrar", "servicos", "vendas", "orcamento", "clientes", "etiquetas", "valores", "ajustes"] },
-  { id: "funcionario", title: "Funcionário", role: "Equipe", pages: ["inicio", "estoque", "cadastrar", "servicos", "vendas", "orcamento", "clientes", "etiquetas", "ajustes"] },
-  { id: "caleb", title: "Caleb", role: "Técnico", pages: ["servicos", "orcamento", "ajustes"] },
+  { id: "rafael", title: "Rafael", role: "Dono", owner: true, pages: ["inicio", "estoque", "cadastrar", "servicos", "fiados", "vendas", "orcamento", "clientes", "etiquetas", "valores", "ajustes"] },
+  { id: "funcionario", title: "Funcionário", role: "Equipe", pages: ["inicio", "estoque", "cadastrar", "servicos", "fiados", "vendas", "orcamento", "clientes", "etiquetas", "ajustes"] },
+  { id: "caleb", title: "Caleb", role: "Técnico", pages: ["servicos", "fiados", "orcamento", "ajustes"] },
 ];
 
 export const S = {
   session: null, user: null, catalog: null,
-  products: [], repairs: [], activity: [], kv: {},
-  cursors: {}, loaded: false, online: navigator.onLine, lastSync: null, listeners: new Set(),
+  products: [], repairs: [], fiados: [], activity: [], kv: {},
+  cursors: {}, loaded: false, online: navigator.onLine, lastSync: null, fiadosError: null, listeners: new Set(),
 };
 export function onChange(fn) { S.listeners.add(fn); return () => S.listeners.delete(fn); }
 function emit() { S.listeners.forEach(f => { try { f(); } catch (e) { console.error(e); } }); }
@@ -58,7 +59,7 @@ function saveSession(j) {
 export function restoreSession() { S.session = store.get("imprts.web.session"); return !!S.session; }
 export function logout() {
   S.session = null; S.user = null; store.set("imprts.web.session", null); store.set("imprts.web.user", null);
-  S.products = []; S.repairs = []; S.activity = []; S.kv = {}; S.cursors = {}; S.loaded = false;
+  S.products = []; S.repairs = []; S.fiados = []; S.fiadosError = null; S.activity = []; S.kv = {}; S.cursors = {}; S.loaded = false;
 }
 let refreshing = null;
 async function token() {
@@ -111,14 +112,16 @@ export async function sync(full = false) {
   if (!S.session) return;
   const c = full ? {} : S.cursors;
   const q = (base, field) => base + (c[field] ? `&updated_at=gt.${enc(c[field])}` : "");
-  const [p, r, kv, act] = await Promise.all([
+  const business = S.user?.id === "caleb" ? "caleb" : "imprts";
+  const [p, r, f, kv, act] = await Promise.all([
     rest("GET", q(`products?select=${PCOLS}&order=updated_at.asc&limit=5000`, "p")),
     rest("GET", q(`repairs?select=${RCOLS}&order=updated_at.asc&limit=5000`, "r")),
+    rest("GET", `fiados?select=${DCOLS}&business=eq.${business}&paid=eq.false&order=created_at.desc&limit=5000`).then(rows => { S.fiadosError=null; return rows; }).catch(e => { S.fiadosError=e.message; return S.fiados; }),
     rest("GET", q(`kv?select=key,value,updated_at&order=updated_at.asc&limit=500`, "kv")),
     rest("GET", `activity?select=id,at,actor,kind,text,product_code&order=at.desc&limit=80`),
   ]);
   if (full) { S.products = []; S.repairs = []; }
-  mergeRows(S.products, p); mergeRows(S.repairs, r);
+  mergeRows(S.products, p); mergeRows(S.repairs, r); S.fiados = f;
   for (const row of kv) S.kv[row.key] = row.value;
   S.activity = act;
   const last = (rows, cur) => rows.length ? rows[rows.length - 1].updated_at : cur;
@@ -181,6 +184,33 @@ export async function updateRepair(id, fields, note) {
   if (note) logActivity(back.business === "caleb" ? "caleb" : "reparo", note, null);
   return back;
 }
+export async function createFiado(fields) {
+  let photo_path = fields.photo_path || null;
+  if (fields.photo) { photo_path = `${S.user.id}/${uuid()}.jpg`; if (!DEMO) { const res=await fetch(`${CLOUD.url}/storage/v1/object/fiados/${photo_path}`,{method:"POST",headers:{apikey:CLOUD.key,Authorization:`Bearer ${await token()}`,"Content-Type":fields.photo.type||"image/jpeg","x-upsert":"true"},body:fields.photo}); if(!res.ok)throw new Error("Não foi possível enviar a foto"); } }
+  const row = { id: uuid(), business: fields.business || (S.user.id === "caleb" ? "caleb" : "imprts"), person_name: fields.person_name.trim(), nickname: fields.nickname?.trim() || null,
+    phone: fields.phone || null, instagram: fields.instagram?.trim() || null, photo_path, description: fields.description.trim(), amount: Number(fields.amount),
+    repair_id: fields.repair_id || null, paid: false, created_by: S.user.id, created_at: now(), updated_at: now(), paid_at: null };
+  const [back] = await rest("POST", `fiados?columns=${DCOLS}`, [row], "return=representation");
+  mergeRows(S.fiados, [back]); emit(); return back;
+}
+export async function settleFiado(id) {
+  const [back] = await rest("PATCH", `fiados?id=eq.${id}&business=eq.${S.user?.id === "caleb" ? "caleb" : "imprts"}`, { paid: true, paid_at: now(), updated_at: now() }, "return=representation");
+  S.fiados = S.fiados.filter(x => x.id !== id); emit(); return back;
+}
+export async function loadFiadoHistory() {
+  const business = S.user?.id === "caleb" ? "caleb" : "imprts";
+  return rest("GET", `fiados?select=${DCOLS}&business=eq.${business}&paid=eq.true&order=paid_at.desc&limit=5000`);
+}
+const signedFiadoPhotos = new Map();
+export async function fiadoPhotoURL(path) {
+  if (!path || DEMO) return null;
+  const cached=signedFiadoPhotos.get(path); if(cached && cached.until>Date.now())return cached.url;
+  const objectPath=path.split("/").map(encodeURIComponent).join("/");
+  const r=await fetch(`${CLOUD.url}/storage/v1/object/sign/fiados/${objectPath}`,{method:"POST",headers:{apikey:CLOUD.key,Authorization:`Bearer ${await token()}`,"Content-Type":"application/json"},body:JSON.stringify({expiresIn:1800})});
+  if(!r.ok)throw new Error("Foto indisponível");
+  const j=await r.json(); const url=j.signedURL.startsWith("http")?j.signedURL:CLOUD.url+j.signedURL;
+  signedFiadoPhotos.set(path,{url,until:Date.now()+25*60*1000});return url;
+}
 export async function setKV(key, value) {
   S.kv[key] = value; emit();
   await rest("POST", "kv?on_conflict=key", [{ key, value }], "resolution=merge-duplicates,return=minimal");
@@ -238,6 +268,7 @@ function demoRest(method, path, body) {
   if (method === "GET") {
     if (table === "products") return Promise.resolve(S.loaded ? [] : demoData.products());
     if (table === "repairs") return Promise.resolve(S.loaded ? [] : demoData.repairs());
+    if (table === "fiados") return Promise.resolve(S.fiados.filter(x => x.paid === path.includes("paid=eq.true")));
     if (table === "kv") return Promise.resolve(S.loaded ? [] : demoData.kv());
     if (table === "activity") return Promise.resolve(S.activity.length ? S.activity : demoData.activity());
     return Promise.resolve([]);
@@ -245,9 +276,11 @@ function demoRest(method, path, body) {
   if (table === "rpc/site_stats") return Promise.resolve(demoData.stats());
   if (method === "POST" && table === "products") return Promise.resolve(body.map(p => ({ ...p, code: demoSeq.code++ })));
   if (method === "POST" && table === "repairs") return Promise.resolve(body.map(r => ({ ...r, number: demoSeq.number++ })));
+  if (method === "POST" && table === "fiados") { S.fiados.push(...body); return Promise.resolve(body); }
   if (method === "PATCH") {
     const id = (path.match(/id=eq\.([^&]+)/) || [])[1];
     const list = table === "products" ? S.products : S.repairs;
+    if (table === "fiados") { const f=S.fiados.find(x=>x.id===id); if(f)Object.assign(f,body); return Promise.resolve(f?[f]:[]); }
     const cur = list.find(x => x.id === id);
     return Promise.resolve([{ ...cur, ...body }]);
   }

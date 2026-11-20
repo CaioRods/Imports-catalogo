@@ -1,5 +1,5 @@
 // IMPRTS web — peças de interface reaproveitadas pelas telas.
-import { S, photoURL } from "./core.js?v=1791577399";
+import { S, photoURL } from "./core.js?v=1791577400";
 
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -60,6 +60,7 @@ const P = {
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20.5a6 6 0 0 1 12 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.5a6 6 0 0 1 3.5 6"/>',
   label: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10v4M10 10v4M12.5 10v4M15 10v4M17.5 10v4"/>',
   prices: '<circle cx="12" cy="12" r="9"/><path d="M15 9.2c-.6-1-1.7-1.6-3-1.6-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.7-3.2-1.8M12 6v2M12 16.5v2"/>',
+  piggy: '<path d="M5 10c1-2.5 3.5-4 7-4 2.3 0 4.2.8 5.3 2l2.7-.7 1 3-2 1.2c.2 2.2-1.1 4.3-3.2 5.3V20h-3v-2H9v2H6v-3.2C4.2 15.5 3 13.8 3 12c0-.8.3-1.5.8-2z"/><circle cx="15" cy="10" r=".8"/><path d="M10 4h5M20 14l2 1v3"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 6.2l2.1 2.1M17.7 15.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 17.8l2.1-2.1M17.7 8.3l2.1-2.1"/>',
   logout: '<path d="M10 4H5v16h5"/><path d="M9.5 12H20M16 8l4 4-4 4"/>',
   wa: '<path d="M12 3a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.9-1.1A8.5 8.5 0 1 0 12 3z"/><path d="M9 8.5c.2 2.7 3.6 6.4 6.5 6.6.6-.1 1.2-.8 1.2-1.4l-1.8-1-1 .8c-1-.4-2.3-1.6-2.8-2.8l.8-1-1-1.8c-.6 0-1.3.6-1.4 1.2z"/>',

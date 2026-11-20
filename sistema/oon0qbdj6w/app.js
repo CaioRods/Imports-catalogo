@@ -1,9 +1,11 @@
 // IMPRTS web — entrada, navegação e barra de abas.
-import { S, ACCOUNTS, DEMO, restoreSession, entrar, loadProfiles, loadCatalog, sync, startSync, onChange, logout, pinOf } from "./core.js?v=1791577399";
-import { $, icon, route, go, toast, watchScroll, avatar } from "./ui.js?v=1791577399";
-import * as E from "./telas-estoque.js?v=1791577399";
-import * as V from "./telas-servicos.js?v=1791577399";
-import * as M from "./telas-mais.js?v=1791577399";
+import { S, ACCOUNTS, DEMO, restoreSession, entrar, loadProfiles, loadCatalog, sync, startSync, onChange, logout, pinOf } from "./core.js?v=1791577400";
+import { $, icon, route, go, toast, watchScroll, avatar } from "./ui.js?v=1791577400";
+import * as E from "./telas-estoque.js?v=1791577400";
+import * as V from "./telas-servicos.js?v=1791577400";
+import * as M from "./telas-mais.js?v=1791577400";
+import { desktopShell } from "./desktop-shell.js?v=1791577400";
+import * as F from "./telas-fiados.js?v=1791577400";
 
 const KEEP_PIN_HOURS = 8;
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -17,6 +19,7 @@ const SCREENS = {
   editar: [E.editor, E.editorBind, false, "estoque"],
   etiquetas: [E.etiquetas, E.etiquetasBind, true, "mais"],
   servicos: [V.servicos, V.servicosBind, true, "servicos"],
+  fiados: [F.fiados, F.fiadosBind, true, "fiados"],
   os: [V.os, V.osBind, false, "servicos"],
   orcamento: [V.orcamento, (r, a, re) => V.orcamentoBind(r, re), false, "orcamento"],
   valores: [V.valores, (r, a, re) => V.valoresBind(r, re), false, "mais"],
@@ -53,6 +56,7 @@ function animate(screen, page) {
 function render(fromData = false) {
   if (!S.user) return;
   let { page, arg } = route();
+  if (current.page === "fiados" && page !== "fiados") F.resetFiadoHistory();
   if (!page || !SCREENS[page] || !allowed(page)) { page = S.user.pages[0]; arg = null; history.replaceState(null, "", "#/" + page); }
   const [draw, bind, live, tab] = SCREENS[page];
   if (fromData) {
@@ -66,8 +70,18 @@ function render(fromData = false) {
   const sameScreen = current.page === page && current.arg === arg;
   const y = scrollY;
   const app = $("#app");
-  app.innerHTML = draw(arg) + tabbar(tab);
-  const screen = app.firstElementChild;
+  const pageHTML = draw(arg) + tabbar(tab);
+  const active = page === "produto" || page === "editar" ? "estoque" : page === "os" ? "servicos" : page === "mais" ? "" : page;
+  app.innerHTML = desktopShell({
+    pages: S.user.pages,
+    active,
+    logo: M.LOGO,
+    profile: { name: S.user.title, role: S.user.role, avatar: avatar(S.user.id, "desktop-avatar") },
+    syncText: S.online ? "Nuvem conectada" : "Sem conexão",
+    content: pageHTML,
+    icon,
+  });
+  const screen = $(".screen", app);
   if (!fromData && !sameScreen) animate(screen, page);
   const rerender = () => render(false);
   bind && bind(screen, arg, rerender);

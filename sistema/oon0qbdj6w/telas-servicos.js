@@ -1,8 +1,9 @@
 // IMPRTS web — Serviços (ordens de serviço), Orçamento e tabela de Valores.
-import { S, createRepair, updateRepair, setKV } from "./core.js?v=1791577399";
+import { S, createRepair, updateRepair, setKV, createFiado } from "./core.js?v=1791577400";
 import { $, $$, esc, money, osNum, icon, toast, sheet, confirmSheet, go, topbar, model, chips, bindChips, parseMoney, moneyInput,
-  fmtDate, fmtDateTime, ago, avatar, profile, phoneMask, digits, waLink, applicableParts, partName } from "./ui.js?v=1791577399";
-import { run } from "./telas-estoque.js?v=1791577399";
+  fmtDate, fmtDateTime, ago, avatar, profile, phoneMask, digits, waLink, applicableParts, partName } from "./ui.js?v=1791577400";
+import { run } from "./telas-estoque.js?v=1791577400";
+import { openForm as openFiadoForm } from "./telas-fiados.js?v=1791577400";
 
 const norm = s => String(s || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const isCaleb = () => S.user?.id === "caleb";
@@ -87,6 +88,7 @@ export function os(id) {
       <label class="field"><span>Prazo de entrega</span><input class="input" id="due" type="date" value="${d.due_at ? new Date(d.due_at).toISOString().slice(0, 10) : ""}"></label>
       ${classes().length ? `<div class="field"><span>Classe</span><div class="chips wrap" data-chips="cls">${[{ id: "", name: "Nenhuma" }, ...classes()].map(c => `<button type="button" class="chip ${(d.class_id || "") === c.id ? "on" : ""}" data-v="${c.id}">${c.id ? `<span class="dot" style="background:${hex(c.color)}"></span>` : ""}${esc(c.name)}</button>`).join("")}</div></div>` : ""}
       <label class="field"><span>Observações</span><textarea class="input" id="notes" rows="2">${esc(d.notes || "")}</textarea></label>
+      ${!editing ? `<button type="button" class="btn ghost" id="fiado-os">${icon("piggy", "sm")}Fiado</button>` : ""}
       <button class="btn metal" id="save">${icon("check", "sm")}${editing ? "Salvar" : "Abrir ordem de serviço"}</button>
       ${editing && editing.phone ? `<button class="btn wa" id="wa">${icon("wa", "sm")}Avisar cliente no WhatsApp</button>` : ""}
       ${editing ? `<button class="btn danger" id="del">${icon("trash", "sm")}Excluir ordem</button>` : ""}
@@ -110,6 +112,7 @@ export function osBind(root, id, rerender) {
     d.due_at = v("#due") ? new Date(v("#due") + "T18:00:00").toISOString() : null; d.notes = v("#notes") ?? d.notes;
   };
   $("#phone", root).addEventListener("input", e => e.target.value = phoneMask(e.target.value));
+  $("#fiado-os", root)?.addEventListener("click", () => { keep(); openFiadoForm({ person_name: d.customer, phone: d.phone, description: d.problem || `Serviço de ${d.device || "conserto"}`, amount: d.budget || "" }, fields => { d.pendingFiado = fields; $("#save", root).click(); }); });
   bindChips(root, "st", v => d.status = v); bindChips(root, "biz", v => d.business = v); bindChips(root, "cls", v => d.class_id = v || null);
   bindChips(root, "cat", v => { keep(); d.category = v; d.model_id = null; rerender(); });
   $("#model", root)?.addEventListener("change", e => { keep(); d.model_id = e.target.value || null; const m = model(d.model_id); if (m) d.device = m.name; rerender(); });
@@ -137,6 +140,7 @@ export function osBind(root, id, rerender) {
     }, editing ? "Ordem salva" : "Ordem de serviço aberta");
     btn.disabled = false;
     if (!ok) return;
+    if (d.pendingFiado) { const debt = { ...d.pendingFiado, repair_id: saved.id, business: saved.business }; try { await createFiado(debt); toast("OS criada e fiado vinculado"); } catch { toast("OS criada. O fiado não salvou; abra Fiados e tente novamente.", true); } }
     od = null;
     const becameReady = saved.status === "pronto" && (!editing || editing.status !== "pronto");
     go("os", saved.id);

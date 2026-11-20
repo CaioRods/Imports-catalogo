@@ -1,7 +1,7 @@
 // IMPRTS web — Vendas, Clientes, Mais, Ajustes e a entrada (login, perfil e PIN).
-import { S, ACCOUNTS, logout, pinOf, checkPIN, setPIN, rpc, rest, setKV, DEMO } from "./core.js?v=1791577399";
-import { $, $$, esc, money, code, icon, toast, sheet, confirmSheet, go, topbar, thumb, fmtDate, fmtDateTime, ago, avatar, profile, phoneMask, digits, waLink, model } from "./ui.js?v=1791577399";
-import { run } from "./telas-estoque.js?v=1791577399";
+import { S, ACCOUNTS, logout, pinOf, checkPIN, setPIN, rpc, rest, setKV, DEMO } from "./core.js?v=1791577400";
+import { $, $$, esc, money, code, icon, toast, sheet, confirmSheet, go, topbar, thumb, fmtDate, fmtDateTime, ago, avatar, profile, phoneMask, digits, waLink, model } from "./ui.js?v=1791577400";
+import { run } from "./telas-estoque.js?v=1791577400";
 
 const isOwner = () => !!S.user?.owner;
 
@@ -93,7 +93,7 @@ export function mais() {
   const pages = S.user.pages;
   const item = (id, ic, t, s) => pages.includes(id) ? `<a class="cell" href="#/${id}">${icon(ic)}<div class="grow"><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ""}</div>${icon("chev", "sm chev")}</a>` : "";
   return `<div class="screen"><div class="big-title" style="padding-top:6px">Mais</div>
-    <div class="list mt">${[item("vendas", "sales", "Vendas", "Faturamento, lucro e planilha"), item("orcamento", "quote", "Orçamento", "Gera a imagem para o cliente"),
+    <div class="list mt">${[item("vendas", "sales", "Vendas", "Faturamento, lucro e planilha"), item("fiados", "piggy", "Fiados", "Valores pendentes e histórico"), item("orcamento", "quote", "Orçamento", "Gera a imagem para o cliente"),
       item("clientes", "users", "Clientes", "Visitas do site e interessados"), item("etiquetas", "label", "Etiquetas", "O que falta etiquetar"),
       item("valores", "prices", "Valores", "Tabela de preços de serviço"), item("ajustes", "settings", "Ajustes", "Perfil, PIN e conta")].join("")}</div>
     <a class="cell list mt" href="https://importsbrasil.com" target="_blank" rel="noopener">${icon("globe")}<div class="grow"><div class="t">Abrir o site</div><div class="s">importsbrasil.com</div></div>${icon("chev", "sm chev")}</a></div>`;
