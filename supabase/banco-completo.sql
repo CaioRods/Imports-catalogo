@@ -656,7 +656,7 @@ from legacy l where l.fiado_id=f.id and f.client_id is null;
 
 -- Vínculos legados usam nome + telefone e são aplicados somente se a correspondência for única.
 with candidates as (
- select r.id as row_id,min(c.id) as client_id,count(*) as matches
+ select r.id as row_id, min(c.id::text)::uuid as client_id, count(*) as matches
  from public.repairs r join public.clients c
    on c.business=r.business
   and lower(trim(c.name))=lower(trim(r.customer))
@@ -666,7 +666,7 @@ with candidates as (
 update public.repairs r set client_id=c.client_id from candidates c where c.row_id=r.id and c.matches=1;
 
 with candidates as (
- select p.id as row_id,min(c.id) as client_id,count(*) as matches
+ select p.id as row_id, min(c.id::text)::uuid as client_id, count(*) as matches
  from public.products p join public.clients c
    on c.business='imprts'
   and lower(trim(c.name))=lower(trim(coalesce(p.buyer,'')))
