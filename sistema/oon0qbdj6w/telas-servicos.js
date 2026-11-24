@@ -1,9 +1,9 @@
 // IMPRTS web — Serviços (ordens de serviço), Orçamento e tabela de Valores.
-import { S, createRepair, updateRepair, setKV, createFiado } from "./core.js?v=1791577400";
+import { S, createRepair, updateRepair, setKV, createFiado } from "./core.js?v=1795292400";
 import { $, $$, esc, money, osNum, icon, toast, sheet, confirmSheet, go, topbar, model, chips, bindChips, parseMoney, moneyInput,
-  fmtDate, fmtDateTime, ago, avatar, profile, phoneMask, digits, waLink, applicableParts, partName } from "./ui.js?v=1791577400";
-import { run } from "./telas-estoque.js?v=1791577400";
-import { openForm as openFiadoForm } from "./telas-fiados.js?v=1791577400";
+  fmtDate, fmtDateTime, ago, avatar, profile, phoneMask, digits, waLink, applicableParts, partName } from "./ui.js?v=1795292400";
+import { run } from "./telas-estoque.js?v=1795292400";
+import { openForm as openFiadoForm } from "./telas-fiados.js?v=1795292400";
 
 const norm = s => String(s || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const isCaleb = () => S.user?.id === "caleb";
@@ -72,6 +72,7 @@ export function os(id) {
       ${isCaleb() ? `<div class="field"><span>Serviço</span>${chips("biz", [{ id: "imprts", title: "Da loja" }, { id: "caleb", title: "Por fora (só eu vejo)" }], d.business)}</div>` : ""}
       <label class="field"><span>Cliente</span><input class="input" id="cust" value="${esc(d.customer || "")}" autocomplete="off" autocapitalize="words" placeholder="Nome do cliente"></label>
       <label class="field"><span>Telefone (WhatsApp)</span><input class="input" id="phone" type="tel" inputmode="tel" value="${esc(phoneMask(d.phone || ""))}" placeholder="(18) 99999-9999"></label>
+      <label class="field"><span>Vincular cadastro do cliente</span><select class="input" id="client"><option value="">Sem vínculo</option>${S.clients.filter(c=>c.business===(d.business||"imprts")&&!c.archived_at).map(c=>`<option value="${esc(c.id)}" ${d.client_id===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select></label>
       <div class="field"><span>Aparelho</span>${chips("cat", cat.categories.filter(c => ["iphone", "macbook", "ipad", "watch", "airpods", "drone", "outro"].includes(c.id) || (isCaleb() && c.id === "android")), d.category, { wrap: false })}</div>
       ${models.length ? `<label class="field"><span>Modelo</span><select class="input" id="model"><option value="">Outro / não sei</option>${models.sort((a, b) => b.year - a.year).map(x => `<option value="${x.id}" ${x.id === d.model_id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>` : ""}
       <label class="field"><span>Descrição do aparelho</span><input class="input" id="dev" value="${esc(d.device || (m ? m.name : ""))}" placeholder="Ex.: iPhone 13 Pro azul"></label>
@@ -112,7 +113,8 @@ export function osBind(root, id, rerender) {
     d.due_at = v("#due") ? new Date(v("#due") + "T18:00:00").toISOString() : null; d.notes = v("#notes") ?? d.notes;
   };
   $("#phone", root).addEventListener("input", e => e.target.value = phoneMask(e.target.value));
-  $("#fiado-os", root)?.addEventListener("click", () => { keep(); openFiadoForm({ person_name: d.customer, phone: d.phone, description: d.problem || `Serviço de ${d.device || "conserto"}`, amount: d.budget || "" }, fields => { d.pendingFiado = fields; $("#save", root).click(); }); });
+  $("#client",root)?.addEventListener("change",e=>{const c=S.clients.find(x=>x.id===e.target.value);d.client_id=c?.id||null;if(c){$("#cust",root).value=c.name;$("#phone",root).value=phoneMask(c.phone||"");d.customer=c.name;d.phone=c.phone||""}});
+  $("#fiado-os", root)?.addEventListener("click", () => { keep(); openFiadoForm({ client_id:d.client_id, person_name: d.customer, phone: d.phone, description: d.problem || `Serviço de ${d.device || "conserto"}`, amount: d.budget || "" }, fields => { d.pendingFiado = fields; d.client_id=fields.client_id; const linked=S.clients.find(c=>c.id===fields.client_id);if(linked){d.customer=linked.name;d.phone=linked.phone||d.phone} $("#save", root).click(); }); });
   bindChips(root, "st", v => d.status = v); bindChips(root, "biz", v => d.business = v); bindChips(root, "cls", v => d.class_id = v || null);
   bindChips(root, "cat", v => { keep(); d.category = v; d.model_id = null; rerender(); });
   $("#model", root)?.addEventListener("change", e => { keep(); d.model_id = e.target.value || null; const m = model(d.model_id); if (m) d.device = m.name; rerender(); });
@@ -128,7 +130,7 @@ export function osBind(root, id, rerender) {
     if (!d.device.trim()) return toast("Descreva o aparelho", true);
     const fields = { customer: d.customer.trim(), phone: d.phone || "", device: d.device.trim(), category: d.category, model_id: d.model_id || null, color_id: d.color_id || null,
       serial: (d.serial || "").trim(), problem: (d.problem || "").trim(), parts: d.parts, budget: d.budget, parts_cost: d.parts_cost, status: d.status,
-      notes: d.notes || "", passcode: d.passcode || "", due_at: d.due_at, business: d.business || "imprts", class_id: d.class_id || null };
+      notes: d.notes || "", passcode: d.passcode || "", due_at: d.due_at, business: d.business || "imprts", class_id: d.class_id || null, client_id:d.client_id||null };
     const btn = $("#save", root); btn.disabled = true;
     const editing = id !== "nova" ? S.repairs.find(r => r.id === id) : null;
     let saved = null;

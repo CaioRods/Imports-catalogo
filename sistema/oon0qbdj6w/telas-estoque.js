@@ -1,8 +1,8 @@
 // IMPRTS web — Início, Estoque, produto, cadastro, venda e etiquetas.
-import { S, createProduct, updateProduct, uploadPhoto, removePhoto, photoURL, logActivity, setKV } from "./core.js?v=1791577400";
+import { S, createProduct, updateProduct, uploadPhoto, removePhoto, photoURL, logActivity, setKV } from "./core.js?v=1795292400";
 import { $, $$, esc, money, code, icon, toast, sheet, confirmSheet, go, topbar, thumb, battery, priceHTML, promoOn, statusPill,
   model, colorOf, coverURL, autoName, applicableParts, partName, chips, bindChips, parseMoney, moneyInput, fmtDate, fmtDateTime, ago,
-  avatar, profile, phoneMask, digits, waLink, luhnOK, catIcon } from "./ui.js?v=1791577400";
+  avatar, profile, phoneMask, digits, waLink, luhnOK, catIcon } from "./ui.js?v=1795292400";
 
 const norm = s => String(s || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const alive = () => S.products.filter(p => !p.deleted);
@@ -151,24 +151,28 @@ export async function run(fn, ok) {
 // ————————————————— Vender —————————————————
 function venderSheet(p) {
   const price = promoOn(p) ? p.promo_price : p.price;
+  const clients=S.clients.filter(c=>c.business===(S.user?.id==="caleb"?"caleb":"imprts")&&!c.archived_at);
   const { el, close } = sheet(`<h2>Vender ${code(p.code)}</h2><p class="sub">${esc(p.name)}</p>
     <div class="form">
       <label class="field"><span>Valor da venda</span><div class="money"><input class="input" id="v" inputmode="decimal" value="${moneyInput(price)}"></div></label>
       <div class="field"><span>Pagamento</span>${chips("pay", S.catalog.payments, "pix")}</div>
-      <label class="field"><span>Cliente (opcional)</span><input class="input" id="b" autocomplete="name" placeholder="Nome do cliente"></label>
-      <label class="field"><span>Telefone (opcional)</span><input class="input" id="ph" type="tel" inputmode="tel" placeholder="(18) 99999-9999"></label>
+      <label class="field"><span>Cliente (opcional)</span><select class="input" id="b"><option value="">Sem vínculo</option>${clients.map(c=>`<option value="${esc(c.id)}" ${p.client_id===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select></label>
+      <label class="field"><span>Nome do comprador (opcional)</span><input class="input" id="buyer-name" autocomplete="name" value="${esc(p.buyer||"")}" placeholder="Nome do cliente"></label>
+      <label class="field"><span>Telefone (opcional)</span><input class="input" id="ph" type="tel" inputmode="tel" value="${esc(p.buyer_phone?phoneMask(p.buyer_phone):"")}" placeholder="(18) 99999-9999"></label>
       <div class="field"><span>Garantia</span>${chips("gar", [30, 90, 180, 365].map(d => ({ id: d, title: d === 180 ? "6 meses" : d === 365 ? "1 ano" : d + " dias" })), storeWarranty())}</div>
       <button class="btn metal" id="ok">${icon("check", "sm")}Confirmar venda</button>
     </div>`);
   let pay = "pix", gar = storeWarranty();
   bindChips(el, "pay", v => pay = v); bindChips(el, "gar", v => gar = +v);
+  $("#b",el).addEventListener("change",()=>{const c=clients.find(x=>x.id===$("#b",el).value);if(c){if(!$("#buyer-name",el).value.trim())$("#buyer-name",el).value=c.name;if(!$("#ph",el).value.trim())$("#ph",el).value=phoneMask(c.phone||"")}});
   $("#ph", el).addEventListener("input", e => e.target.value = phoneMask(e.target.value));
   $("#ok", el).onclick = async () => {
     const v = parseMoney($("#v", el).value);
     $("#ok", el).disabled = true;
-    const buyer = $("#b", el).value.trim(), phone = digits($("#ph", el).value);
+    const client = clients.find(c=>c.id===$("#b",el).value);
+    const buyer = $("#buyer-name",el).value.trim(), phone = digits($("#ph",el).value);
     const ok = await run(() => updateProduct(p.id, { status: "vendido", sold_at: new Date().toISOString(), sold_price: v ?? p.price, sold_by: S.user.id, payment: pay,
-      buyer: buyer || null, buyer_phone: phone || null, warranty_days: gar }, `vendeu ${code(p.code)} · ${p.name} por ${money(v ?? p.price)}`), "Venda registrada");
+      buyer: buyer || null, buyer_phone: phone || null, client_id:client?.id||null, warranty_days: gar }, `vendeu ${code(p.code)} · ${p.name} por ${money(v ?? p.price)}`), "Venda registrada");
     close();
     if (ok && phone) {
       const msg = `Olá${buyer ? " " + buyer.split(" ")[0] : ""}! Obrigado pela compra na IMPRTS.\n\n${p.name}\nCódigo: ${code(p.code)}\nValor: ${money(v ?? p.price)}\nGarantia: ${gar} dias${["iphone", "android"].includes(p.category) ? "\nIMPRTS Assistance: 3 meses sem custo de mão de obra" : ""}`;

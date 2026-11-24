@@ -6,19 +6,20 @@ export const CLOUD = {
 export const DEMO = new URLSearchParams(location.search).has("demo");
 
 // Mesmas colunas do SyncEngine.swift (se o banco ganhar coluna nova, mudar nos dois)
-export const PCOLS = "id,code,category,model_id,color_id,name,storage,ram,chip,serial,battery_health,condition,parts,cost,price,status,notes,publish,created_at,updated_at,created_by,sold_at,sold_price,sold_by,buyer,buyer_phone,payment,warranty_days,label_printed_at,deleted,description,photos,cover,promo_price,promo_until";
-export const RCOLS = "id,number,customer,phone,device,category,model_id,color_id,serial,problem,parts,budget,parts_cost,status,notes,passcode,created_at,updated_at,due_at,delivered_at,created_by,business,class_id,deleted";
-export const DCOLS = "id,business,person_name,nickname,phone,instagram,photo_path,description,amount,repair_id,paid,created_by,created_at,updated_at,paid_at";
+export const PCOLS = "id,code,category,model_id,color_id,name,storage,ram,chip,serial,battery_health,condition,parts,cost,price,status,notes,publish,created_at,updated_at,created_by,sold_at,sold_price,sold_by,buyer,buyer_phone,client_id,payment,warranty_days,label_printed_at,deleted,description,photos,cover,promo_price,promo_until";
+export const RCOLS = "id,number,customer,phone,device,category,model_id,color_id,serial,problem,parts,budget,parts_cost,status,notes,passcode,created_at,updated_at,due_at,delivered_at,created_by,business,class_id,client_id,deleted";
+export const DCOLS = "id,business,person_name,nickname,phone,instagram,photo_path,description,amount,repair_id,client_id,paid,created_by,created_at,updated_at,paid_at";
+export const CCOLS = "id,business,name,nickname,phone,instagram,photo_path,created_by,created_at,updated_at,archived_at";
 
 export const ACCOUNTS = [
-  { id: "rafael", title: "Rafael", role: "Dono", owner: true, pages: ["inicio", "estoque", "cadastrar", "servicos", "fiados", "vendas", "orcamento", "clientes", "etiquetas", "valores", "ajustes"] },
-  { id: "funcionario", title: "Funcionário", role: "Equipe", pages: ["inicio", "estoque", "cadastrar", "servicos", "fiados", "vendas", "orcamento", "clientes", "etiquetas", "ajustes"] },
-  { id: "caleb", title: "Caleb", role: "Técnico", pages: ["servicos", "fiados", "orcamento", "ajustes"] },
+  { id: "rafael", title: "Rafael", role: "Dono", owner: true, pages: ["inicio", "estoque", "cadastrar", "servicos", "fiados", "vendas", "orcamento", "clientes", "visitas", "etiquetas", "valores", "ajustes"] },
+  { id: "funcionario", title: "Funcionário", role: "Equipe", pages: ["inicio", "estoque", "cadastrar", "servicos", "fiados", "vendas", "orcamento", "clientes", "visitas", "etiquetas", "ajustes"] },
+  { id: "caleb", title: "Caleb", role: "Técnico", pages: ["servicos", "fiados", "clientes", "orcamento", "ajustes"] },
 ];
 
 export const S = {
   session: null, user: null, catalog: null,
-  products: [], repairs: [], fiados: [], activity: [], kv: {},
+  products: [], repairs: [], fiados: [], clients: [], activity: [], kv: {},
   cursors: {}, loaded: false, online: navigator.onLine, lastSync: null, fiadosError: null, listeners: new Set(),
 };
 export function onChange(fn) { S.listeners.add(fn); return () => S.listeners.delete(fn); }
@@ -59,7 +60,7 @@ function saveSession(j) {
 export function restoreSession() { S.session = store.get("imprts.web.session"); return !!S.session; }
 export function logout() {
   S.session = null; S.user = null; store.set("imprts.web.session", null); store.set("imprts.web.user", null);
-  S.products = []; S.repairs = []; S.fiados = []; S.fiadosError = null; S.activity = []; S.kv = {}; S.cursors = {}; S.loaded = false;
+  S.products = []; S.repairs = []; S.fiados = []; S.clients = []; S.fiadosError = null; S.activity = []; S.kv = {}; S.cursors = {}; S.loaded = false;
 }
 let refreshing = null;
 async function token() {
@@ -113,15 +114,16 @@ export async function sync(full = false) {
   const c = full ? {} : S.cursors;
   const q = (base, field) => base + (c[field] ? `&updated_at=gt.${enc(c[field])}` : "");
   const business = S.user?.id === "caleb" ? "caleb" : "imprts";
-  const [p, r, f, kv, act] = await Promise.all([
+  const [p, r, f, clients, kv, act] = await Promise.all([
     rest("GET", q(`products?select=${PCOLS}&order=updated_at.asc&limit=5000`, "p")),
     rest("GET", q(`repairs?select=${RCOLS}&order=updated_at.asc&limit=5000`, "r")),
     rest("GET", `fiados?select=${DCOLS}&business=eq.${business}&paid=eq.false&order=created_at.desc&limit=5000`).then(rows => { S.fiadosError=null; return rows; }).catch(e => { S.fiadosError=e.message; return S.fiados; }),
+    rest("GET", `clients?select=${CCOLS}&business=eq.${business}&order=name.asc&limit=5000`).catch(() => S.clients),
     rest("GET", q(`kv?select=key,value,updated_at&order=updated_at.asc&limit=500`, "kv")),
     rest("GET", `activity?select=id,at,actor,kind,text,product_code&order=at.desc&limit=80`),
   ]);
   if (full) { S.products = []; S.repairs = []; }
-  mergeRows(S.products, p); mergeRows(S.repairs, r); S.fiados = f;
+  mergeRows(S.products, p); mergeRows(S.repairs, r); S.fiados = f; S.clients = clients;
   for (const row of kv) S.kv[row.key] = row.value;
   S.activity = act;
   const last = (rows, cur) => rows.length ? rows[rows.length - 1].updated_at : cur;
@@ -184,12 +186,61 @@ export async function updateRepair(id, fields, note) {
   if (note) logActivity(back.business === "caleb" ? "caleb" : "reparo", note, null);
   return back;
 }
+export async function createClient(fields) {
+  const id = uuid();
+  const photo_path = fields.photo ? await uploadClientPhoto(id, fields.photo) : fields.photo_path || null;
+  const row = { id, business: fields.business || (S.user?.id === "caleb" ? "caleb" : "imprts"), name: fields.name.trim(),
+    nickname: fields.nickname?.trim() || null, phone: fields.phone?.replace(/\D/g, "") || null, instagram: fields.instagram?.trim().replace(/^@/, "") || null,
+    photo_path, created_by: S.user.id, created_at: now(), updated_at: now(), archived_at: null };
+  const [saved] = await rest("POST", `clients?columns=${CCOLS}`, [row], "return=representation");
+  mergeRows(S.clients, [saved]); emit(); return saved;
+}
+export async function updateClient(id, fields) {
+  const body = {};
+  for (const key of ["name", "nickname", "phone", "instagram", "photo_path", "archived_at"]) if (key in fields) body[key] = fields[key];
+  if ("name" in body) body.name = body.name.trim();
+  if ("nickname" in body) body.nickname = body.nickname?.trim() || null;
+  if ("phone" in body) body.phone = body.phone?.replace(/\D/g, "") || null;
+  if ("instagram" in body) body.instagram = body.instagram?.trim().replace(/^@/, "") || null;
+  body.updated_at = now();
+  if (fields.photo) body.photo_path = await uploadClientPhoto(id, fields.photo);
+  const [saved] = await rest("PATCH", `clients?id=eq.${id}`, body, "return=representation");
+  if (saved) mergeRows(S.clients, [saved]); emit(); return saved;
+}
+export async function archiveClient(id) {
+  return updateClient(id, { archived_at: now() });
+}
+async function uploadClientPhoto(id, blob) {
+  if (blob.size > 5242880) throw new Error("Escolha uma foto de até 5 MB");
+  const path = `${id}/${uuid()}.jpg`;
+  if (!DEMO) {
+    const response = await fetch(`${CLOUD.url}/storage/v1/object/fiados/${path}`, { method: "POST", headers: { apikey: CLOUD.key, Authorization: `Bearer ${await token()}`, "Content-Type": blob.type || "image/jpeg", "x-upsert": "true" }, body: blob });
+    if (!response.ok) throw new Error("Não foi possível enviar a foto");
+  }
+  return path;
+}
+const signedClientPhotos = new Map();
+export async function clientPhotoURL(path) {
+  if (!path || DEMO) return null;
+  const cached = signedClientPhotos.get(path); if (cached && cached.until > Date.now()) return cached.url;
+  const objectPath = path.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(`${CLOUD.url}/storage/v1/object/sign/fiados/${objectPath}`, { method: "POST", headers: { apikey: CLOUD.key, Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" }, body: JSON.stringify({ expiresIn: 1800 }) });
+  if (!response.ok) throw new Error("Foto indisponível");
+  const json = await response.json(), url = json.signedURL.startsWith("http") ? json.signedURL : CLOUD.url + json.signedURL;
+  signedClientPhotos.set(path, { url, until: Date.now() + 25 * 60 * 1000 }); return url;
+}
+export async function loadClientHistory(client) {
+  const business = client.business || (S.user?.id === "caleb" ? "caleb" : "imprts");
+  const [products, repairs, fiados] = await Promise.all([
+    rest("GET", `products?select=${PCOLS}&client_id=eq.${client.id}&status=eq.vendido&order=sold_at.desc&limit=1000`),
+    rest("GET", `repairs?select=${RCOLS}&client_id=eq.${client.id}&business=eq.${business}&order=created_at.desc&limit=1000`),
+    rest("GET", `fiados?select=${DCOLS}&client_id=eq.${client.id}&business=eq.${business}&order=created_at.desc&limit=1000`),
+  ]);
+  return { products, repairs, fiados };
+}
 export async function createFiado(fields) {
-  let photo_path = fields.photo_path || null;
-  if (fields.photo) { photo_path = `${S.user.id}/${uuid()}.jpg`; if (!DEMO) { const res=await fetch(`${CLOUD.url}/storage/v1/object/fiados/${photo_path}`,{method:"POST",headers:{apikey:CLOUD.key,Authorization:`Bearer ${await token()}`,"Content-Type":fields.photo.type||"image/jpeg","x-upsert":"true"},body:fields.photo}); if(!res.ok)throw new Error("Não foi possível enviar a foto"); } }
-  const row = { id: uuid(), business: fields.business || (S.user.id === "caleb" ? "caleb" : "imprts"), person_name: fields.person_name.trim(), nickname: fields.nickname?.trim() || null,
-    phone: fields.phone || null, instagram: fields.instagram?.trim() || null, photo_path, description: fields.description.trim(), amount: Number(fields.amount),
-    repair_id: fields.repair_id || null, paid: false, created_by: S.user.id, created_at: now(), updated_at: now(), paid_at: null };
+  const row = { id: uuid(), business: fields.business || (S.user.id === "caleb" ? "caleb" : "imprts"), description: fields.description.trim(), amount: Number(fields.amount),
+    repair_id: fields.repair_id || null, client_id: fields.client_id, paid: false, created_by: S.user.id, created_at: now(), updated_at: now(), paid_at: null };
   const [back] = await rest("POST", `fiados?columns=${DCOLS}`, [row], "return=representation");
   mergeRows(S.fiados, [back]); emit(); return back;
 }
@@ -269,6 +320,7 @@ function demoRest(method, path, body) {
     if (table === "products") return Promise.resolve(S.loaded ? [] : demoData.products());
     if (table === "repairs") return Promise.resolve(S.loaded ? [] : demoData.repairs());
     if (table === "fiados") return Promise.resolve(S.fiados.filter(x => x.paid === path.includes("paid=eq.true")));
+    if (table === "clients") return Promise.resolve(S.clients);
     if (table === "kv") return Promise.resolve(S.loaded ? [] : demoData.kv());
     if (table === "activity") return Promise.resolve(S.activity.length ? S.activity : demoData.activity());
     return Promise.resolve([]);
@@ -277,10 +329,12 @@ function demoRest(method, path, body) {
   if (method === "POST" && table === "products") return Promise.resolve(body.map(p => ({ ...p, code: demoSeq.code++ })));
   if (method === "POST" && table === "repairs") return Promise.resolve(body.map(r => ({ ...r, number: demoSeq.number++ })));
   if (method === "POST" && table === "fiados") { S.fiados.push(...body); return Promise.resolve(body); }
+  if (method === "POST" && table === "clients") { S.clients.push(...body); return Promise.resolve(body); }
   if (method === "PATCH") {
     const id = (path.match(/id=eq\.([^&]+)/) || [])[1];
     const list = table === "products" ? S.products : S.repairs;
     if (table === "fiados") { const f=S.fiados.find(x=>x.id===id); if(f)Object.assign(f,body); return Promise.resolve(f?[f]:[]); }
+    if (table === "clients") { const c=S.clients.find(x=>x.id===id); if(c)Object.assign(c,body); return Promise.resolve(c?[c]:[]); }
     const cur = list.find(x => x.id === id);
     return Promise.resolve([{ ...cur, ...body }]);
   }

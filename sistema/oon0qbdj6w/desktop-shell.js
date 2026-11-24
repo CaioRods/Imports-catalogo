@@ -6,7 +6,8 @@ const NAV = [
   ["fiados", "Fiados", "piggy"],
   ["orcamento", "Orçamento", "quote"],
   ["vendas", "Vendas", "sales"],
-  ["clientes", "Clientes", "users"],
+  ["cadastro-clientes", "Clientes", "users", "clientes"],
+  ["visitas", "Visitas do site", "globe", "visitas"],
   ["etiquetas", "Etiquetas", "label"],
   ["valores", "Valores", "prices"],
   ["ajustes", "Ajustes", "settings"],
@@ -16,7 +17,7 @@ const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;
 
 export function desktopShell({ pages = [], active = "", logo = "", profile = {}, syncText = "", content = "", icon = () => "" }) {
   const allowed = new Set(pages);
-  const links = NAV.filter(([id]) => allowed.has(id)).map(([id, label, glyph]) =>
+  const links = NAV.filter(([id, , , permission = id]) => allowed.has(permission)).map(([id, label, glyph]) =>
     `<a class="desktop-nav-item${active === id ? " active" : ""}" href="#/${id}"${active === id ? ' aria-current="page"' : ""}>
       <span class="desktop-nav-icon">${icon(glyph)}</span><span>${label}</span></a>`).join("");
   const navLabel = esc(profile.name || "Conta");

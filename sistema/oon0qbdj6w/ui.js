@@ -1,5 +1,5 @@
 // IMPRTS web — peças de interface reaproveitadas pelas telas.
-import { S, photoURL } from "./core.js?v=1791577400";
+import { S, photoURL } from "./core.js?v=1795292400";
 
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];

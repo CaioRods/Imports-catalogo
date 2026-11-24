@@ -1,6 +1,6 @@
 // IMPRTS web: guarda a "casca" do app para abrir rápido (os dados sempre vêm do banco).
-const CACHE = "imprts-web-1791577400";
-const SHELL = ["./", "index.html", "app.css?v=1791577400", "app.js?v=1791577400", "core.js?v=1791577400", "ui.js?v=1791577400", "desktop-shell.js?v=1791577400", "telas-estoque.js?v=1791577400", "telas-servicos.js?v=1791577400", "telas-mais.js?v=1791577400", "telas-fiados.js?v=1791577400", "catalogo.json", "icone-app-180.png", "icone-app-192.png", "icone-app-512.png", "manifest.webmanifest"];
+const CACHE = "imprts-web-1795292400";
+const SHELL = ["./", "index.html", "app.css?v=1795292400", "app.js?v=1795292400", "core.js?v=1795292400", "ui.js?v=1795292400", "desktop-shell.js?v=1795292400", "telas-estoque.js?v=1795292400", "telas-servicos.js?v=1795292400", "telas-mais.js?v=1795292400", "telas-fiados.js?v=1795292400", "telas-clientes.js?v=1795292400", "catalogo.json", "icone-app-180.png", "icone-app-192.png", "icone-app-512.png", "manifest.webmanifest"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

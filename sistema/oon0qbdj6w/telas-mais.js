@@ -1,7 +1,7 @@
 // IMPRTS web — Vendas, Clientes, Mais, Ajustes e a entrada (login, perfil e PIN).
-import { S, ACCOUNTS, logout, pinOf, checkPIN, setPIN, rpc, rest, setKV, DEMO } from "./core.js?v=1791577400";
-import { $, $$, esc, money, code, icon, toast, sheet, confirmSheet, go, topbar, thumb, fmtDate, fmtDateTime, ago, avatar, profile, phoneMask, digits, waLink, model } from "./ui.js?v=1791577400";
-import { run } from "./telas-estoque.js?v=1791577400";
+import { S, ACCOUNTS, logout, pinOf, checkPIN, setPIN, rpc, rest, setKV, DEMO } from "./core.js?v=1795292400";
+import { $, $$, esc, money, code, icon, toast, sheet, confirmSheet, go, topbar, thumb, fmtDate, fmtDateTime, ago, avatar, profile, phoneMask, digits, waLink, model } from "./ui.js?v=1795292400";
+import { run } from "./telas-estoque.js?v=1795292400";
 
 const isOwner = () => !!S.user?.owner;
 
@@ -73,7 +73,7 @@ export function clientes() {
       ${(p.viewed || []).length ? `<div class="sub small">Também viu: ${(p.viewed || []).filter(c => c !== p.code).slice(0, 4).map(c => esc((S.products.find(x => x.code === c) || {}).name || code(c))).join(", ")}</div>` : ""}
       <div class="chips wrap mt-s" data-lead="${p.id}">${[["novo", "Novo"], ["contatado", "Contatado"], ["vendido", "Vendido"], ["perdido", "Perdido"]].map(([id, t]) => `<button class="chip ${p.status === id ? "on" : ""}" data-v="${id}">${t}</button>`).join("")}</div>
       <a class="btn wa small mt-s" style="width:100%" href="${waLink(p.phone, `Olá, ${p.name.split(" ")[0]}! Aqui é da IMPRTS, sobre o ${p.product || "aparelho"} que você viu no nosso site.`)}">${icon("wa", "sm")}WhatsApp</a></div>`).join("") || `<div class="empty">Ainda ninguém tocou em “Tenho interesse” no site.</div>`}`;
-  return `<div class="screen">${topbar({ title: "Clientes", back: "#/mais" })}
+  return `<div class="screen">${topbar({ title: "Visitas do site", back: "#/mais" })}
     <div class="seg mt" id="days">${[[1, "Hoje"], [7, "7 dias"], [30, "30 dias"], [90, "90 dias"]].map(([d, t]) => `<button class="${cl.days === d ? "on" : ""}" data-v="${d}">${t}</button>`).join("")}</div>${body}</div>`;
 }
 export function clientesBind(root, rerender) {
@@ -91,10 +91,10 @@ export function clientesBind(root, rerender) {
 // ————————————————— Mais —————————————————
 export function mais() {
   const pages = S.user.pages;
-  const item = (id, ic, t, s) => pages.includes(id) ? `<a class="cell" href="#/${id}">${icon(ic)}<div class="grow"><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ""}</div>${icon("chev", "sm chev")}</a>` : "";
+  const item = (id, ic, t, s, route = id) => pages.includes(id) ? `<a class="cell" href="#/${route}">${icon(ic)}<div class="grow"><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ""}</div>${icon("chev", "sm chev")}</a>` : "";
   return `<div class="screen"><div class="big-title" style="padding-top:6px">Mais</div>
     <div class="list mt">${[item("vendas", "sales", "Vendas", "Faturamento, lucro e planilha"), item("fiados", "piggy", "Fiados", "Valores pendentes e histórico"), item("orcamento", "quote", "Orçamento", "Gera a imagem para o cliente"),
-      item("clientes", "users", "Clientes", "Visitas do site e interessados"), item("etiquetas", "label", "Etiquetas", "O que falta etiquetar"),
+      item("clientes", "users", "Clientes", "Cadastro, serviços e histórico", "cadastro-clientes"), item("visitas", "globe", "Visitas do site", "Estatísticas e interessados"), item("etiquetas", "label", "Etiquetas", "O que falta etiquetar"),
       item("valores", "prices", "Valores", "Tabela de preços de serviço"), item("ajustes", "settings", "Ajustes", "Perfil, PIN e conta")].join("")}</div>
     <a class="cell list mt" href="https://importsbrasil.com" target="_blank" rel="noopener">${icon("globe")}<div class="grow"><div class="t">Abrir o site</div><div class="s">importsbrasil.com</div></div>${icon("chev", "sm chev")}</a></div>`;
 }

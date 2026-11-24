@@ -420,4 +420,6 @@ html { background: var(--bg); }
 @keyframes fotoChega { from { opacity: .2; filter: blur(4px); } }
 
 .fiado-total,.fiado-card{background:var(--card);border:1px solid var(--hair);border-radius:16px}.fiado-total{display:flex;align-items:center;gap:12px;padding:15px 18px;color:var(--dim)}.fiado-total .i{color:var(--amber)}.fiado-total b{margin-left:auto;color:var(--text);font-size:18px}.fiado-card{padding:16px;margin-bottom:10px;animation:fiado-in .24s ease both}.fiado-card p{margin:12px 0 6px;color:var(--dim);font-size:13px}.fiado-card .price{color:var(--amber)}@keyframes fiado-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.fiado-card{animation:none}}
+
+.clients-layout{grid-template-columns:minmax(0,1fr)}.clients-layout>section{min-width:0}.client-avatar{width:72px;height:72px;border-radius:50%;object-fit:cover;border:1px solid var(--hair);background:var(--field)}@media(min-width:900px){.clients-layout{grid-template-columns:minmax(250px,.8fr) minmax(380px,1.2fr)}}
 .fiado-person{min-width:0}.fiado-photo{width:44px;height:44px;object-fit:cover;border-radius:50%;border:1px solid var(--hair-2);flex:none}

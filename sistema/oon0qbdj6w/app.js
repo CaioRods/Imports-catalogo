@@ -1,11 +1,12 @@
 // IMPRTS web — entrada, navegação e barra de abas.
-import { S, ACCOUNTS, DEMO, restoreSession, entrar, loadProfiles, loadCatalog, sync, startSync, onChange, logout, pinOf } from "./core.js?v=1791577400";
-import { $, icon, route, go, toast, watchScroll, avatar } from "./ui.js?v=1791577400";
-import * as E from "./telas-estoque.js?v=1791577400";
-import * as V from "./telas-servicos.js?v=1791577400";
-import * as M from "./telas-mais.js?v=1791577400";
-import { desktopShell } from "./desktop-shell.js?v=1791577400";
-import * as F from "./telas-fiados.js?v=1791577400";
+import { S, ACCOUNTS, DEMO, restoreSession, entrar, loadProfiles, loadCatalog, sync, startSync, onChange, logout, pinOf } from "./core.js?v=1795292400";
+import { $, icon, route, go, toast, watchScroll, avatar } from "./ui.js?v=1795292400";
+import * as E from "./telas-estoque.js?v=1795292400";
+import * as V from "./telas-servicos.js?v=1795292400";
+import * as M from "./telas-mais.js?v=1795292400";
+import { desktopShell } from "./desktop-shell.js?v=1795292400";
+import * as F from "./telas-fiados.js?v=1795292400";
+import * as C from "./telas-clientes.js?v=1795292400";
 
 const KEEP_PIN_HOURS = 8;
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -25,16 +26,18 @@ const SCREENS = {
   valores: [V.valores, (r, a, re) => V.valoresBind(r, re), false, "mais"],
   vendas: [M.vendas, (r, a, re) => M.vendasBind(r, re), true, "mais"],
   clientes: [M.clientes, (r, a, re) => M.clientesBind(r, re), false, "mais"],
+  "cadastro-clientes": [C.clientes, (r, a, re) => C.clientesBind(r, re), true, "clientes"],
+  visitas: [M.clientes, (r, a, re) => M.clientesBind(r, re), false, "mais"],
   ajustes: [M.ajustes, (r, a, re) => M.ajustesBind(r, re, chooseProfile), false, "ajustes"],
   mais: [M.mais, null, false, "mais"],
 };
 // permissão: telas de detalhe herdam da lista
-const NEEDS = { produto: "estoque", editar: "cadastrar", os: "servicos", mais: "mais" };
+const NEEDS = { produto: "estoque", editar: "cadastrar", os: "servicos", mais: "mais", clientes: "clientes", "cadastro-clientes": "clientes" };
 const allowed = page => page === "mais" ? S.user.pages.includes("inicio") : S.user.pages.includes(NEEDS[page] || page);
 
 function tabs() {
   const normal = [["inicio", "home", "Início"], ["estoque", "stock", "Estoque"], ["cadastrar", "plus", ""], ["servicos", "wrench", "Serviços"], ["mais", "more", "Mais"]];
-  const caleb = [["servicos", "wrench", "Serviços"], ["orcamento", "quote", "Orçamento"], ["ajustes", "settings", "Ajustes"]];
+  const caleb = [["servicos", "wrench", "Serviços"], ["cadastro-clientes", "users", "Clientes"], ["orcamento", "quote", "Orçamento"], ["ajustes", "settings", "Ajustes"]];
   return S.user.pages.includes("inicio") ? normal : caleb;
 }
 function tabbar(active) {
@@ -45,7 +48,7 @@ function tabbar(active) {
 
 let current = { page: null, arg: null }, lastPage = null;
 // transição ao trocar de tela (sem arrastar): detalhe entra pela direita, voltar entra pela esquerda, abas sobem
-const DEPTH = { produto: 1, editar: 2, os: 1, etiquetas: 1, valores: 1, vendas: 1, clientes: 1, ajustes: 1 };
+const DEPTH = { produto: 1, editar: 2, os: 1, etiquetas: 1, valores: 1, vendas: 1, visitas: 1, "cadastro-clientes": 1, ajustes: 1 };
 function animate(screen, page) {
   if (!screen || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const from = DEPTH[lastPage] || 0, to = DEPTH[page] || 0;
